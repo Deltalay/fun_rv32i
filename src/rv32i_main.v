@@ -10,8 +10,7 @@ localparam [2:0] PL_MEMORY = 3'b011;
 localparam [2:0] PL_WRITE_BACK = 3'b100;
 
 localparam GP_DATA_WIDTH = 32;
-reg [23:0] clockCounter = 0;
-reg [23:0] clockHalf = 13500000;
+
 reg [0:0] led_reg = 1;
 reg gp_write_enable = 0;
 reg [4:0] gp_rd1 = 1;
@@ -59,17 +58,12 @@ always @(posedge clk or negedge rst) begin
         gp_write_enable <= 0;
         gp_write_data <= 0;
         pc <= 0;
-        clockCounter <= 0;
+
 
     end
     else begin
 
-        if (clockCounter == clockHalf) begin
-            led_reg <= led_reg ^ 1;
-            mem_write_address <= 2;
-            clockCounter <= 0;
-        end
-        else clockCounter <= clockCounter + 1;
+   
     end
 end
 assign led = led_reg;
