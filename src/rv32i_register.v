@@ -1,4 +1,4 @@
-module general_register #(
+module rv32i_register #(
     parameter DATA_WIDTH =32,
     parameter AMOUNT=32
 ) (
