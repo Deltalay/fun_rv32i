@@ -2,3 +2,4 @@ build/
 impl/
 sim
 *.vcd
+*.out

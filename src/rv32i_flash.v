@@ -8,8 +8,10 @@ module rv32i_flash #(
 
   reg [31:0] flash[0:DEPTH-1];
 
+  integer i;
   initial begin
-    $readmemh("program.asm.bin", flash);
+
+    $readmemh("output.hex", flash);
   end
 
   always @(posedge clk) begin
