@@ -7,8 +7,6 @@ module rv32i_flash #(
 );
 
   reg [31:0] flash[0:DEPTH-1];
-
-  integer i;
   initial begin
 
     $readmemh("output.hex", flash);
