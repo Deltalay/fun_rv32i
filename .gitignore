@@ -3,3 +3,4 @@ impl/
 sim
 *.vcd
 *.out
+*.hex
