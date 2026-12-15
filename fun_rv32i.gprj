@@ -7,6 +7,7 @@
     <FileList>
         <File path="src/rv32i_alu.v" type="file.verilog" enable="1" />
         <File path="src/rv32i_decoder.v" type="file.verilog" enable="1" />
+        <File path="src/rv32i_flash.v" type="file.verilog" enable="1" />
         <File path="src/rv32i_imm_gen.v" type="file.verilog" enable="1" />
         <File path="src/rv32i_main.v" type="file.verilog" enable="1" />
         <File path="src/rv32i_memory.v" type="file.verilog" enable="1" />
