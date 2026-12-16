@@ -38,13 +38,12 @@ module top (
   localparam OP_JAL = 7'b1101111;
   localparam GP_DATA_WIDTH = 32;
 
-  reg [0:0] led_reg = 1;
   reg [31:0] alu_result_reg;
 
+  
   reg gp_write_enable = 0;
   reg [4:0] gp_write_register = 1;
   reg [31:0] PC = 0;
-  wire [31:0] PC_PLUS_FOUR = PC + 32'd4;
   reg [GP_DATA_WIDTH-1:0] gp_write_data;
   wire [GP_DATA_WIDTH-1:0] gp_rd1_data;
   wire [GP_DATA_WIDTH-1:0] gp_rd2_data;
@@ -200,6 +199,9 @@ module top (
         gp_write_register = rd;
         gp_write_data = alu_result_reg;
       end
+      OP_LOAD: begin
+
+      end
     endcase
   end
 
@@ -209,6 +211,8 @@ module top (
       current_state <= PL_INSTRUCTION_FETCH;
       instruction <= 0;
       alu_result_reg <= 0;
+
+      
     end else begin
       current_state <= next_state;
 
