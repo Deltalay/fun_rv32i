@@ -20,13 +20,6 @@ module top (
   localparam [3:0] ALU_SRA = 4'b0111;
   localparam [3:0] ALU_OR = 4'b1000;
   localparam [3:0] ALU_AND = 4'b1001;
-  localparam TYPE_INVALID = 3'b000;
-  localparam TYPE_R = 3'b001;
-  localparam TYPE_I = 3'b010;
-  localparam TYPE_S = 3'b011;
-  localparam TYPE_B = 3'b100;
-  localparam TYPE_U = 3'b101;
-  localparam TYPE_J = 3'b110;
   localparam OP_REG = 7'b0110011;
   localparam OP_IMM = 7'b0010011;
   localparam OP_LOAD = 7'b0000011;
@@ -40,7 +33,7 @@ module top (
 
   reg [31:0] alu_result_reg;
 
-  
+
   reg gp_write_enable = 0;
   reg [4:0] gp_write_register = 1;
   reg [31:0] PC = 0;
@@ -65,7 +58,8 @@ module top (
 
   wire alu_zero;
   wire [6:0] opcode = instruction[6:0];
-  wire instruction_writes_register = (opcode == OP_IMM) || (opcode == OP_REG);
+  wire instruction_writes_register = (opcode != OP_STORE) && (opcode != OP_BRANCH);
+
   rv32i_flash #(
       .DEPTH(4096)
   ) instruction_memory (
@@ -115,7 +109,7 @@ module top (
   wire [31:0] mem_read_data;
   reg [31:0] mem_write_data;
   reg [3:0] mem_write_byte;
-
+  reg [31:0] mem_read_reg;
   memory_module u_memory_module (
       .clk          (clk),
       .write_enable (mem_write_enable),
@@ -132,45 +126,48 @@ module top (
 
 
   always @(*) begin
-    gp_write_enable = 0;
     gp_write_register = 0;
     gp_write_data = 0;
-
+    mem_read_address = 0;
+    mem_write_address = 0;
+    mem_write_data = 0;
+    mem_write_byte = 0;
+    mem_read_reg = 0;
     alu_a = 0;
     alu_b = 0;
     alu_operation = ALU_ADD;
     gp_write_enable = (current_state == PL_WRITE_BACK) && instruction_writes_register;
-
+    mem_read_enable = (opcode == OP_LOAD) && (current_state == PL_MEMORY);
+    mem_write_enable = (opcode == OP_STORE) && (current_state == PL_MEMORY);
     case (opcode)
       OP_REG: begin
         alu_a = gp_rd1_data;
         alu_b = gp_rd2_data;
-        if (funct7 == 7'b0000000) begin
-          if (funct3 == 3'b000) begin
-            alu_operation = ALU_ADD;
-          end else if (funct3 == 3'b001) begin
-            alu_operation = ALU_SLL;
-          end else if (funct3 == 3'b010) begin
-            alu_operation = ALU_SLT;
-          end else if (funct3 == 3'b011) begin
-            alu_operation = ALU_SLTU;
-          end else if (funct3 == 3'b100) begin
-            alu_operation = ALU_XOR;
-          end else if (funct3 == 3'b101) begin
-            alu_operation = ALU_SRL;
-          end else if (funct3 == 3'b110) begin
-            alu_operation = ALU_OR;
-          end else if (funct3 == 3'b111) begin
-            alu_operation = ALU_AND;
+        case (funct7)
+          7'b0000000: begin
+            case (funct3)
+              3'b000:  alu_operation = ALU_ADD;
+              3'b001:  alu_operation = ALU_SLL;
+              3'b010:  alu_operation = ALU_SLT;
+              3'b011:  alu_operation = ALU_SLTU;
+              3'b100:  alu_operation = ALU_XOR;
+              3'b101:  alu_operation = ALU_SRL;
+              3'b110:  alu_operation = ALU_OR;
+              3'b111:  alu_operation = ALU_AND;
+              default: ;
+            endcase
           end
-        end else if (funct7 == 7'b0100000) begin
-          if (funct3 == 3'b000) begin
-            alu_operation = ALU_SUB;
-          end else if (funct3 == 3'b101) begin
-            alu_operation = ALU_SRA;
+          7'b0100000: begin
+            case (funct3)
+              3'b000:  alu_operation = ALU_SUB;
+              3'b101:  alu_operation = ALU_SRA;
+              default: ;
+            endcase
           end
 
-        end
+          default: ;
+        endcase
+
         gp_write_register = rd;
         gp_write_data = alu_result_reg;
       end
@@ -178,30 +175,98 @@ module top (
 
         alu_a = gp_rd1_data;
         alu_b = immediate;
-        if (funct3 == 3'b000) begin
-          alu_operation = ALU_ADD;
-        end else if (funct3 == 3'b010) begin
-          alu_operation = ALU_SLT;
-        end else if (funct3 == 3'b011) begin
-          alu_operation = ALU_SLTU;
-        end else if (funct3 == 3'b100) begin
-          alu_operation = ALU_XOR;
-        end else if (funct3 == 3'b110) begin
-          alu_operation = ALU_OR;
-        end else if (funct3 == 3'b111) begin
-          alu_operation = ALU_AND;
-        end else if (funct3 == 3'b001) begin
-          if (funct7 == 7'b0000000) alu_operation = ALU_SLL;
-        end else if (funct3 == 3'b101) begin
-          if (funct7 == 7'b0100000) alu_operation = ALU_SRA;
-          else if (funct7 == 7'b0000000) alu_operation = ALU_SRL;
-        end
+        case (funct3)
+          3'b000: alu_operation = ALU_ADD;
+          3'b001: begin
+            if (funct7 == 7'b0000000) alu_operation = ALU_SLL;
+          end
+
+          3'b010: alu_operation = ALU_SLT;
+          3'b011: alu_operation = ALU_SLTU;
+          3'b100: alu_operation = ALU_XOR;
+
+          3'b101: begin
+            case (funct7)
+              7'b0000000: alu_operation = ALU_SRL;
+              7'b0100000: alu_operation = ALU_SRA;
+              default: ;
+            endcase
+          end
+
+          3'b110: alu_operation = ALU_OR;
+          3'b111: alu_operation = ALU_AND;
+
+          default: ;
+        endcase
         gp_write_register = rd;
         gp_write_data = alu_result_reg;
       end
       OP_LOAD: begin
+        alu_a = immediate;
+        alu_b = gp_rd1_data;
+        alu_operation = ALU_ADD;
+        mem_read_address = alu_result_reg;
+        case (funct3)
+          3'b000: begin
+            case (alu_result_reg[1:0])
+              2'b00:   mem_read_reg = {{24{mem_read_data[7]}}, mem_read_data[7:0]};
+              2'b01:   mem_read_reg = {{24{mem_read_data[15]}}, mem_read_data[15:8]};
+              2'b10:   mem_read_reg = {{24{mem_read_data[23]}}, mem_read_data[23:16]};
+              2'b11:   mem_read_reg = {{24{mem_read_data[31]}}, mem_read_data[31:24]};
+              default: ;
 
+            endcase
+          end
+          3'b001: begin
+            mem_read_reg = alu_result_reg[1] ? {{16{mem_read_data[31]}}, mem_read_data[31:16]}
+                                             : {{16{mem_read_data[15]}}, mem_read_data[15:0]};
+          end
+          3'b010:  mem_read_reg = mem_read_data;  // lw
+          3'b100: begin
+            case (alu_result_reg[1:0])
+              2'b00:   mem_read_reg = {24'b0, mem_read_data[7:0]};
+              2'b01:   mem_read_reg = {24'b0, mem_read_data[15:8]};
+              2'b10:   mem_read_reg = {24'b0, mem_read_data[23:16]};
+              2'b11:   mem_read_reg = {24'b0, mem_read_data[31:24]};
+              default: ;
+            endcase
+          end
+          3'b101: begin  // lhu
+            mem_read_reg = alu_result_reg[1] ? {16'b0, mem_read_data[31:16]}
+                                             : {16'b0, mem_read_data[15:0]};
+          end
+          default: mem_read_reg = mem_read_data;
+        endcase
+        gp_write_register = rd;
+        gp_write_data = mem_read_reg;
       end
+      OP_STORE: begin
+        alu_a = gp_rd1_data;
+        alu_b = immediate;
+        alu_operation = ALU_ADD;
+        mem_write_address = alu_result_reg;
+        case (funct3)
+          3'b000: begin  // sb
+            mem_write_byte = 4'b0001 << alu_result_reg[1:0];
+            mem_write_data = gp_rd2_data << (alu_result_reg[1:0] * 8);
+          end
+          3'b001: begin  // sh
+            mem_write_byte = alu_result_reg[1] ? 4'b1100 : 4'b0011;
+            mem_write_data = alu_result_reg[1] ? {gp_rd2_data[15:0], 16'b0}
+                                                 : {16'b0, gp_rd2_data[15:0]};
+          end
+          3'b010: begin  // sw
+            mem_write_byte = 4'b1111;
+            mem_write_data = gp_rd2_data;
+          end
+          default: begin
+            mem_write_byte = 4'b0000;
+            mem_write_data = 32'b0;
+          end
+        endcase
+      end
+      default: ;
+
     endcase
   end
 
@@ -212,7 +277,7 @@ module top (
       instruction <= 0;
       alu_result_reg <= 0;
 
-      
+
     end else begin
       current_state <= next_state;
 
@@ -227,6 +292,8 @@ module top (
         PL_EXECUTE: begin
           alu_result_reg <= alu_result;
         end
+        default: ;
+
       endcase
     end
   end
@@ -241,12 +308,15 @@ module top (
       PL_INSTRUCTION_DECODE: next_state = PL_EXECUTE;
 
       PL_EXECUTE: begin
-        if (mem_read_enable || mem_write_enable) next_state = PL_MEMORY;
+        if (opcode == OP_LOAD || opcode == OP_STORE) next_state = PL_MEMORY;
         else if (opcode == OP_REG || opcode == OP_IMM) next_state = PL_WRITE_BACK;
         else next_state = PL_INSTRUCTION_FETCH;
       end
 
-      PL_MEMORY: next_state = PL_INSTRUCTION_FETCH;
+      PL_MEMORY: begin
+        if (opcode == OP_LOAD) next_state = PL_WRITE_BACK;
+        else next_state = PL_INSTRUCTION_FETCH;
+      end
 
       PL_WRITE_BACK: next_state = PL_INSTRUCTION_FETCH;
 
